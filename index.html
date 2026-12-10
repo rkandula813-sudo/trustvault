@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>TrustVault - Secure Document Sharing</title>
+<style>
+body{font-family:Arial;background:#f0f2f5;margin:0;padding:20px}
+h1{color:#1a73e8;text-align:center}
+.box{background:white;padding:20px;border-radius:10px;max-width:800px;margin:20px auto;box-shadow:0 2px 10px #ccc}
+input,select,button{padding:10px;margin:5px;width:95%}
+button{background:#1a73e8;color:white;border:none;border-radius:5px;cursor:pointer}
+button.red{background:#d93025} button.green{background:#188038}
+.card{border:1px solid #ddd;padding:10px;margin:10px 0;border-radius:8px}
+.small{font-size:12px;color:gray}
+</style>
+</head>
+<body>
+<h1>🔒 TrustVault</h1>
+<p style="text-align:center">Secure Document Sharing - Wrong person cannot access, Revoke stops immediately</p>
+
+<div class="box">
+<h3>1. Login (Demo Users)</h3>
+<p class="small">User 1: deekshitha@trustvault.com / 1234<br>User 2: friend@trustvault.com / 1234</p>
+<input id="email" placeholder="Enter email - deekshitha@trustvault.com">
+<input id="pass" type="password" placeholder="Password - 1234">
+<button onclick="login()">Login</button>
+<p id="loginMsg"></p>
+<p>Logged in as: <b id="currentUser">Not logged in</b></p>
+</div>
+
+<div class="box">
+<h3>2. Upload Document</h3>
+<input type="file" id="fileInput">
+<button onclick="upload()">Upload</button>
+</div>
+
+<div class="box">
+<h3>3. My Documents</h3>
+<div id="docList"></div>
+</div>
+
+<div class="box">
+<h3>4. Shared With Me</h3>
+<div id="sharedList"></div>
+</div>
+
+<div class="box">
+<h3>5. Audit Log - Who did what, when</h3>
+<div id="auditList"></div>
+<button class="red" onclick="clearAll()">Clear All Data</button>
+</div>
+
+<script>
+let currentUser = "";
+let docs = JSON.parse(localStorage.getItem("tv_docs")||"[]");
+let logs = JSON.parse(localStorage.getItem("tv_logs")||"[]");
+function addLog(action){
+  let t = new Date().toLocaleString();
+  logs.unshift(currentUser+" - "+action+" - "+t);
+  localStorage.setItem("tv_logs",JSON.stringify(logs));
+  render();
+}
+function login(){
+  let e=document.getElementById("email").value;
+  let p=document.getElementById("pass").value;
+  if((e==="deekshitha@trustvault.com"||e==="friend@trustvault.com") && p==="1234"){
+    currentUser=e;
+    document.getElementById("currentUser").innerText=e;
+    document.getElementById("loginMsg").innerText="Login Success!";
+    addLog("Logged in");
+  } else { alert("Wrong login! Use demo users given above"); }
+}
+function upload(){
+  if(!currentUser){alert("First Login chey");return;}
+  let f=document.getElementById("fileInput").files[0];
+  if(!f){alert("File select chey");return;}
+  let doc={id:Date.now(),name:f.name,owner:currentUser,sharedTo:"",perm:"",revoked:false};
+  docs.push(doc);
+  localStorage.setItem("tv_docs",JSON.stringify(docs));
+  addLog("Uploaded "+f.name);
+  alert("Uploaded!");
+}
+function share(id){
+  let to=prompt("Share to whom? Type: friend@trustvault.com or deekshitha@trustvault.com");
+  if(!to) return;
+  let perm=prompt("Permission? Type VIEW or DOWNLOAD");
+  if(!perm) return;
+  let d=docs.find(x=>x.id===id);
+  d.sharedTo=to; d.perm=perm.toUpperCase(); d.revoked=false;
+  localStorage.setItem("tv_docs",JSON.stringify(docs));
+  addLog("Shared "+d.name+" to "+to+" as "+perm);
+}
+function revoke(id){
+  let d=docs.find(x=>x.id===id);
+  d.revoked=true;
+  localStorage.setItem("tv_docs",JSON.stringify(docs));
+  addLog("Revoked access for "+d.name);
+  alert("Revoked! Ippudu vadu chudalenu");
+}
+function viewDoc(id){
+  let d=docs.find(x=>x.id===id);
+  if(d.revoked){alert("ACCESS DENIED - Owner revoked access!"); addLog("Blocked access attempt for "+d.name); return;}
+  addLog("Viewed "+d.name);
+  alert("Viewing: "+d.name+"\nOwner: "+d.owner+"\nPermission: "+d.perm);
+}
+function downloadDoc(id){
+  let d=docs.find(x=>x.id===id);
+  if(d.revoked){alert("ACCESS DENIED - Revoked!"); return;}
+  if(d.perm!=="DOWNLOAD"){alert("ACCESS DENIED - You have VIEW only, cannot download!"); addLog("Blocked download attempt for "+d.name); return;}
+  addLog("Downloaded "+d.name);
+  alert("Download started: "+d.name);
+}
+function clearAll(){ localStorage.clear(); docs=[]; logs=[]; render(); }
+function render(){
+  let my = docs.filter(d=>d.owner===currentUser);
+  document.getElementById("docList").innerHTML = my.length? my.map(d=>`<div class="card"><b>${d.name}</b><br>Shared to: ${d.sharedTo||"Not shared"} | Perm: ${d.perm||"-"} | Revoked: ${d.revoked?"YES":"NO"}<br><button onclick="share(${d.id})">Share</button> <button class="red" onclick="revoke(${d.id})">Revoke</button> <button onclick="viewDoc(${d.id})">View</button></div>`).join("") : "No documents yet";
+  let sh = docs.filter(d=>d.sharedTo===currentUser);
+  document.getElementById("sharedList").innerHTML = sh.length? sh.map(d=>`<div class="card"><b>${d.name}</b> from ${d.owner} | Perm: ${d.perm} | Revoked: ${d.revoked?"YES - BLOCKED":"NO"}<br><button onclick="viewDoc(${d.id})">View</button> <button class="green" onclick="downloadDoc(${d.id})">Download</button></div>`).join("") : "Nothing shared with you";
+  document.getElementById("auditList").innerHTML = logs.length? logs.map(l=>`<div class="small">• ${l}</div>`).join("") : "No logs yet";
+}
+render();
+</script>
+</body>
+</html>
